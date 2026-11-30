@@ -92,7 +92,7 @@ export class TicketsController {
   ) {
     const user = await this.auth.requireStaff(req);
     return this.svc.list({
-      status, q: q?.slice(0, 80), category, priority, assignee, mine: mine === '1', unread: unread === '1',
+      status, q: (typeof q === 'string' ? q.slice(0, 80) : undefined), category, priority, assignee, mine: mine === '1', unread: unread === '1',
       limit: limit ? Number(limit) : undefined, offset: offset ? Number(offset) : undefined,
     }, user);
   }
