@@ -6,6 +6,7 @@ import { AuthUser } from '../auth/panel-auth.service';
 import { PanelMailClient } from './mail.client';
 import { AttachmentDto, CreateTicketDto, MacroDto, SettingsDto, StaffReplyDto, UpdateTicketDto } from './tickets.dto';
 import { Attachment, Message, StoreService, Ticket, TicketPriority, TicketStatus } from './store.service';
+import { own, safeKey } from '../common/own';
 
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const ALLOWED_TYPES: Record<string, string> = {
@@ -59,14 +60,14 @@ export class TicketsService implements OnModuleInit, OnModuleDestroy {
   // ─── Utilitaires ─────────────────────────────────────────────────────────────
 
   private get(id: string): Ticket {
-    const t = this.store.tickets[id];
+    const t = own(this.store.tickets, id);
     if (!t) throw new NotFoundException('TICKET_NOT_FOUND');
     return t;
   }
 
   /** Ticket lisible par son propriétaire ; sinon 404 (on ne révèle pas l'existence d'un ticket d'autrui). */
   private mine(user: AuthUser, id: string): Ticket {
-    const t = this.store.tickets[id];
+    const t = own(this.store.tickets, id);
     if (!t || t.user_id !== user.id) throw new NotFoundException('TICKET_NOT_FOUND');
     return t;
   }
@@ -191,7 +192,7 @@ export class TicketsService implements OnModuleInit, OnModuleDestroy {
     };
     this.push(t, { role: 'customer', author_id: user.id, author_email: user.email, body, internal: false, attachments: files });
     if (s.auto_reply.trim()) this.push(t, { role: 'system', author_id: '', author_email: '', body: clean(s.auto_reply, 2000), internal: false, attachments: [] });
-    this.store.tickets[t.id] = t;
+    this.store.tickets[safeKey(t.id)] = t;
     this.store.persist();
     const vars = { ticketId: `#${t.number}`, subject, from: user.email, excerpt: this.excerpt(body) };
     if (s.notify_customer) void this.mail.send('tickets.created', user.email, vars);
@@ -329,7 +330,7 @@ export class TicketsService implements OnModuleInit, OnModuleDestroy {
   remove(id: string): void {
     const t = this.get(id);
     for (const m of t.messages) for (const a of m.attachments) this.removeFile(a.id);
-    delete this.store.tickets[id];
+    delete this.store.tickets[safeKey(id)];
     this.store.persist();
   }
 
@@ -359,13 +360,13 @@ export class TicketsService implements OnModuleInit, OnModuleDestroy {
 
   macros() { return Object.values(this.store.macros).sort((a, b) => a.title.localeCompare(b.title)); }
   saveMacro(dto: MacroDto, id?: string) {
-    if (id && !this.store.macros[id]) throw new NotFoundException('MACRO_NOT_FOUND');
+    if (id && !own(this.store.macros, id)) throw new NotFoundException('MACRO_NOT_FOUND');
     const m = { id: id ?? randomUUID(), title: clean(dto.title, 80), body: clean(dto.body, 5000) };
-    this.store.macros[m.id] = m;
+    this.store.macros[safeKey(m.id)] = m;
     this.store.persist();
     return m;
   }
-  deleteMacro(id: string) { delete this.store.macros[id]; this.store.persist(); }
+  deleteMacro(id: string) { delete this.store.macros[safeKey(id)]; this.store.persist(); }
 
   updateSettings(dto: SettingsDto) {
     const cur = this.store.settings;
