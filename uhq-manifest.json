@@ -1,6 +1,6 @@
 {
   "name": "Tickets",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Support client intégré : tickets avec pièces jointes, console du personnel (Admin + Support), réponses types, notes internes, notation de satisfaction et notifications par e-mail.",
   "icon": "LifeBuoy",
   "author": {
